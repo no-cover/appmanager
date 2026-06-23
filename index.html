@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width,initial-scale=1,shrink-to-fit=no"/>
+	<title>APPS</title>
+	<style>
+		* {
+			box-sizing: border-box;
+			margin : 0;
+			padding : 0;
+			text-shadow: 0 1px 0 rgba(0, 0, 0, .5);
+			font: normal 12px Arial;
+		}
+
+		html, body {
+			height: 100%;
+			margin: 0;
+			padding: 0;
+			background-color: #2C2B2C;
+			overflow: hidden;
+			text-shadow: 0 1px 0 rgba(0, 0, 0, .5);
+		}
+
+		body {
+			display: flex;
+			flex-direction: column;
+			justify-content: flex-start;
+			align-items: center;
+			}
+
+		h1 { 
+			font-size: 24px; 
+			margin-bottom : 14px; 
+		}
+
+		#wrapper {
+			position: relative;
+			width: 100%;
+			height: 100%;
+			margin: 0 auto;
+			padding: 0;
+			overflow: hidden;
+		}
+
+		#loading{
+			position: absolute;
+			top: 40%;
+			text-align: center;
+			width: 100%;
+			padding: 15px;
+			text-shadow: 0 1px 0 rgba(0, 0, 0, .5);
+			color: #fafaff;
+		}
+
+		.spinner {
+			width: 50px;
+			height: 50px;
+			border: solid 5px #fafaff;
+			margin: 50px auto;
+			animation: rotateplane 1.2s infinite ease-in-out;
+		}
+
+		@keyframes animate-message {
+			from {
+				background-position: 0 0;
+			}
+			to {
+				background-position: -80px 0;
+			}
+		}
+
+		@keyframes rotateplane {
+			0% { transform: perspective(120px) }
+			50% { transform: perspective(120px) rotateY(180deg) }
+			100% { transform: perspective(120px) rotateY(180deg)  rotateX(180deg) }
+		}
+
+		#version {
+			position: absolute;
+			margin: 0;
+			padding: 0;
+			bottom: 10px;
+			left: 10px;
+			color: #fafafa;
+			font-weight: bold;  
+		}
+        
+		.title {
+			align-items: center;
+			justify-content: center;
+			display: flex;
+		}
+
+		.vector {
+			position: absolute;
+			width: 100%;
+			height: 1px;
+			left: 0;
+			top: 90px;
+			opacity: 0.15;
+			border: 1px solid #000;
+
+			box-shadow: 
+			0 1px 2px rgba(0, 0, 0, 0.8),
+			0 -1px 1px rgba(255, 255, 255, 0.05);
+		}
+
+		h1 { 
+			font-size: 30px; 
+			font-weight: bold; 
+			margin-top: 25px;
+			color: #fafaff; 
+		}
+
+		#sideMenu {
+			left: 0px;
+			width: 100%;
+			height: 960px;
+			padding: 20px;
+			text-indent: 2em;
+		}
+
+		.tile-container {
+			display: grid;
+			grid-template-columns: repeat(4, 1fr);
+			gap: 15px;
+			padding-top: 20px;
+		}
+
+		.tile {
+			display: flex;
+			align-items: center;
+			justify-content: flex-start;
+
+			width: 455px;
+			height: 212px;
+			margin: 0 auto;
+		}
+
+		.tile:focus {
+			background: #434243;
+			box-shadow: 0 1px 2px -2px rgba(0, 0, 0, 0.3);
+			outline: none;
+			box-sizing: border-box;
+		}
+
+		.tile:focus .tile-title {
+			color: #fafafa !important
+		}
+
+		.tile-icon img {
+			width: 120px;
+			height: 120px;
+			margin: 20px 20px;
+			object-fit: contain;
+		}
+
+		.tile-title {
+			font-size: 30px;
+			font-weight: bold;
+			margin-top: 25px;
+			color: lightgray;
+		}
+
+		#submenu {
+			display: none;
+			position: absolute;
+			min-width: 260px;
+
+			background: #2c2b2c;
+			border: 1px solid #363537;
+
+			z-index: 999;
+		}
+
+		.submenu_item {
+			padding: 12px 24px;
+
+			color: lightgray;
+			font-size: 24px;
+
+			border-bottom: 1px solid #363537;
+		}
+
+		.submenu_item:last-child {
+			border-bottom: none;
+		}
+
+		.submenu_item.active {
+			background: #4e4c4e;
+			color: #fafafa;
+		}
+	</style>
+	<script type="text/javascript">
+		//init
+		var applist = null;
+
+		var VISIBLE_ROWS = 4;
+		var fvIndex = 0;
+
+		var inSubmenu = false;
+		var submenuIndex = 0;
+		var currentTile = 0;
+
+		function nodisplay(appId) {
+			var hidden = JSON.parse(localStorage.getItem('hidden') || '[]');
+
+			if (!hidden.includes(appId)) {
+				hidden.push(appId);
+			}
+
+			localStorage.setItem('hidden', JSON.stringify(hidden));
+
+			window.location.href = 'file:///index.html'; // reload
+		}
+
+		function showSubmenu(tile) {
+			var menu = document.getElementById('submenu');
+
+			var rect = tile.getBoundingClientRect();
+
+			menu.style.left = (rect.left + 150) + 'px';
+			menu.style.top = (rect.top + 80) + 'px';
+			menu.style.display = 'block';
+
+			inSubmenu = true;
+			submenuIndex = 0;
+
+			updateSubmenuFocus();
+		}
+
+		function hideSubmenu() {
+			document.getElementById('submenu').style.display = 'none';
+
+			inSubmenu = false;
+		}
+
+		function updateSubmenuFocus() {
+			var items = document.querySelectorAll('.submenu_item');
+
+			items.forEach(item => item.classList.remove('active'));
+
+			if (items[submenuIndex]) {
+				items[submenuIndex].classList.add('active');
+			}
+		}
+
+		function renderTiles(focusRow = 0, focusCol = 0) {
+			var container = document.querySelector('.tile-container');
+			container.innerHTML = '';
+
+			var cols = 4;
+			var tilesData = applist.slice(fvIndex, fvIndex + VISIBLE_ROWS * cols);
+
+			tilesData.forEach(app => {
+				var tile = document.createElement('div');
+				tile.className = 'tile';
+				tile.tabIndex = 0;
+				tile.appId = app.id;
+
+				tile.innerHTML = `
+					<div class="tile-icon">
+						<img src="file://${app.iconPath}" alt="" onerror="style.display='none'" />
+					</div>
+					<div class="tile-title">${app.name}</div>
+				`;
+
+				container.appendChild(tile);
+			});
+
+			var tiles = container.querySelectorAll('.tile');
+
+			var index = focusRow * cols + focusCol;
+
+			if (index >= tiles.length) {
+				index = tiles.length - 1;
+			}
+
+			if (tiles[index]) {
+				tiles[index].focus();
+			}
+		}
+
+		// app launch
+		function launchApp(appId) {
+			var appctrl = new tizen.ApplicationControl(
+			'http://tizen.org/appcontrol/operation/default',
+			null, null, null, null
+			);
+
+			tizen.application.launchAppControl(appctrl, appId,
+			() => { console.log("[Notice] Launching success: " + appId); },
+			(err) => { console.log("[Notice] error : " + err) }
+			);
+
+			tizen.application.getCurrentApplication().exit()
+		}
+
+		function startFetchingData() {
+			console.log("[Notice] Fetching Data.Wait");
+
+			tizen.application.getAppsInfo(
+				function(apps) {
+
+					var hiddenlist = JSON.parse(localStorage.getItem('hidden') || '[]');
+
+					applist = apps.filter(app => {
+						return app.packageId &&
+							app.packageId.length === 10 &&
+							app.id &&
+							/^[^.]{1,10}\./.test(app.id) &&
+							(!app.categories || app.categories.length === 0) &&
+							!hiddenlist.includes(app.id);
+					});
+
+					// show page
+					var root = document.body;
+					root.innerHTML = `
+						<div id="root">
+							<div class="vector"></div>
+								<div class="title">
+									<h1>App Management</h1>
+								</div>
+							<div id="sideMenu">
+								<div class="tile-container"></div>
+							</div>
+							<div id="submenu">
+								<div class="submenu_item">Launch</div>
+								<div class="submenu_item">Moveto hidden</div>
+							</div>
+						</div>
+					`;
+
+					renderTiles();
+				
+				},
+				function(err) {
+					console.log("[Notice] error : " + err);
+				}
+			);
+
+		}
+		
+		function onLoad() {
+			if (window.tizen === undefined) {
+				document.body.innerHTML = `<h1 style='color: #fafafa; text-align:center; margin-top:100px;'>TIZEN API is not supported on this device</h1>`;
+				return;
+			}
+
+			// show spiner
+			var loading = document.body;
+			loading.innerHTML = `
+				<div id="wrapper">
+					<div id="loading">
+						<h1>LOADING</h1>
+						<div class="spinner"></div>
+					</div>
+					<p id="version">v1.0.3</p>
+				</div>
+			`;
+
+			startFetchingData();
+		}
+
+		// nav
+		document.addEventListener('keydown', function(event) {
+			if (inSubmenu) {
+
+				switch(event.keyCode) {
+					case 38: // Up
+					    if (submenuIndex > 0) {
+					        submenuIndex--;
+					        updateSubmenuFocus();
+					    }
+					    break;
+					
+					case 40: // Down
+					    if (submenuIndex < 1) {
+					        submenuIndex++;
+					        updateSubmenuFocus();
+					    }
+					    break;
+					case 13: // Enter
+						var tiles = document.querySelectorAll('.tile');
+
+						if (submenuIndex === 0) {
+							launchApp(tiles[currentTile].appId);
+						}
+
+						if (submenuIndex === 1) {
+							nodisplay(tiles[currentTile].appId);
+						}
+
+						hideSubmenu();
+						break;
+					case 10009: // Return
+						hideSubmenu();
+						break;
+				}
+
+				return;
+			}
+
+			var tiles = Array.from(document.querySelectorAll('.tile'));
+			if (!tiles.length) return;
+
+			var currentIndex = tiles.indexOf(document.activeElement);
+			if (currentIndex === -1) return;
+
+			var cols = 4; 
+			var newIndex = currentIndex;
+
+			switch(event.keyCode) {
+				case 37: // Left
+					if (currentIndex > 0) newIndex = currentIndex - 1;
+					break;
+				case 39: // Right
+					if (currentIndex < tiles.length - 1) newIndex = currentIndex + 1;
+					break;
+				case 38: // Up
+					if (currentIndex - cols >= 0) {
+						newIndex = currentIndex - cols;
+					} else if (fvIndex > 0) {
+						fvIndex -= cols;
+						var col = currentIndex % cols;
+						var firstRowIndex = 0;
+						renderTiles(firstRowIndex, col);
+						return;
+					}
+					break;
+				case 40: // Down
+					if (currentIndex + cols < tiles.length) newIndex = currentIndex + cols;
+					else if (fvIndex + VISIBLE_ROWS * cols < applist.length) {
+						fvIndex += cols;
+						var col = currentIndex % cols;
+						var lastRowIndex = Math.min(VISIBLE_ROWS - 1, Math.ceil((applist.length - fvIndex)/cols) - 1);
+						renderTiles(lastRowIndex, col);
+						return;
+					}
+					break;
+				case 13: // Enter
+					if (!inSubmenu) {
+						currentTile = currentIndex;
+						showSubmenu(tiles[currentIndex]);
+					}
+
+					break;
+				case 10009: // Return
+					tizen.application.getCurrentApplication().exit();
+					break;
+			}
+
+			if (newIndex !== currentIndex && tiles[newIndex]) {
+				tiles[newIndex].focus();
+				tiles[newIndex].scrollIntoView({
+					block: "center",
+					behavior: "smooth"
+				});
+			}
+		});
+	</script>
+</head>
+<body onload="onLoad();">
+
+</body>
+</html>
